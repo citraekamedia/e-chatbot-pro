@@ -25,12 +25,9 @@ function stopProcess(child) {
   if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true })
   else child.kill('SIGTERM')
 }
-function resolveResources() {
-  return app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..')
-}
-function spawnLocal(executable, args, env) {
+function spawnLocal(executable, args, env, cwd) {
   return spawn(executable, args, {
-    env: { ...process.env, ...env }, windowsHide: true,
+    cwd, env: { ...process.env, ...env }, windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
 }
@@ -49,11 +46,12 @@ async function waitFor(url, child, maxAttempts = 100) {
   throw new Error('Local service did not become ready')
 }
 async function start() {
-  const root = resolveResources()
+  const root = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..')
+  const appRoot = app.isPackaged ? app.getAppPath() : root
   const dataDir = app.getPath('userData')
   fs.mkdirSync(dataDir, { recursive: true })
   const gowaBinary = path.join(root, 'engine', process.platform === 'win32' ? 'gowa.exe' : 'gowa')
-  const serverEntry = path.join(root, '.output', 'server', 'index.mjs')
+  const serverEntry = path.join(appRoot, '.output', 'server', 'index.mjs')
   if (!fs.existsSync(serverEntry)) throw new Error('Nuxt production build (.output) not found. Run pnpm build:windows first.')
   if (!fs.existsSync(gowaBinary)) throw new Error('GOWA engine binary missing. See docs/WINDOWS.md.')
 
@@ -70,8 +68,7 @@ async function start() {
     NUXT_SESSION_PASSWORD: process.env.NUXT_SESSION_PASSWORD || randomBytes(32).toString('hex'),
   }
 
-  // GOWA REST runs only on loopback; its own persistent session storage lives in userData.
-  // GOWA flags are version-sensitive: pin and validate the binary before shipping.
+  // Pin and validate the GOWA binary version before distribution.
   gowaProcess = spawnLocal(gowaBinary, ['rest', '--port=3001'], {
     ...env, APP_PORT: '3001', APP_HOST: HOST,
     APP_BASIC_AUTH: gowaUser + ':' + gowaPassword,
@@ -79,14 +76,13 @@ async function start() {
     WHATSAPP_WEBHOOK_EVENTS: 'message',
     WHATSAPP_WEBHOOK_SECRET: process.env.GOWA_WEBHOOK_SECRET || gowaPassword,
     DB_URI: 'file:' + path.join(dataDir, 'gowa.db'),
-  })
+  }, dataDir)
   attachLogs(gowaProcess, 'GOWA')
   nuxtProcess = spawnLocal(process.execPath, [serverEntry], {
-    ...env,
-    NODE_ENV: 'production', ELECTRON_RUN_AS_NODE: '1',
+    ...env, NODE_ENV: 'production', ELECTRON_RUN_AS_NODE: '1',
     NITRO_HOST: HOST, NITRO_PORT: String(PORT),
     GOWA_WEBHOOK_SECRET: process.env.GOWA_WEBHOOK_SECRET || gowaPassword,
-  })
+  }, dataDir)
   attachLogs(nuxtProcess, 'Nuxt')
   await waitFor('http://' + HOST + ':' + PORT + '/api/health', nuxtProcess)
   window = new BrowserWindow({
@@ -101,7 +97,7 @@ async function start() {
   await window.loadURL('http://' + HOST + ':' + PORT + '/admin')
   window.show()
 }
-app.whenReady().then(() => start().catch(async error => {
+app.whenReady().then(() => start().catch(error => {
   dialog.showErrorBox('E-Chatbot Pro gagal dijalankan', error.message)
   app.quit()
 }))
