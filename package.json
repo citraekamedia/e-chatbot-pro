@@ -1,5 +1,5 @@
 {
-  "name": "nuxt-app",
+  "name": "e-chatbot-pro",
   "type": "module",
   "private": true,
   "scripts": {
@@ -11,7 +11,10 @@
     "typecheck": "nuxt typecheck",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "db:seed": "tsx --env-file=.env server/db/seed.ts"
+    "db:seed": "tsx --env-file=.env server/db/seed.ts",
+    "build:windows": "nuxt build",
+    "desktop:dev": "electron .",
+    "dist:win": "electron-builder --win nsis --x64"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.12",
@@ -30,6 +33,50 @@
     "drizzle-kit": "^0.31.10",
     "tsx": "^4.23.0",
     "typescript": "^5.9.3",
-    "vue-tsc": "^3.3.7"
+    "vue-tsc": "^3.3.7",
+    "electron": "^39.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "version": "0.1.0",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "id.citraekamedia.echatbotpro",
+    "productName": "E-Chatbot Pro",
+    "directories": {
+      "output": "release"
+    },
+    "asar": true,
+    "files": [
+      "electron/**/*",
+      ".output/**/*",
+      "package.json",
+      "node_modules/**/*",
+      "!**/node_modules/electron/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "engine",
+        "to": "engine",
+        "filter": [
+          "gowa.exe"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowElevation": false,
+      "perMachine": false,
+      "createDesktopShortcut": true
+    }
   }
 }

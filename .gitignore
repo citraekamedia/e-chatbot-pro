@@ -1,24 +1,21 @@
-# Nuxt dev/build outputs
 .output
 .data
 .nuxt
 .nitro
 .cache
 dist
-
-# Node dependencies
+release
 node_modules
-
-# Logs
 logs
 *.log
-
-# Misc
 .DS_Store
 .fleet
 .idea
-
-# Local env files
 .env
 .env.*
 !.env.example
+!.env.windows.example
+engine/*.exe
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
